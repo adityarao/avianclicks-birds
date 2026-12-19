@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-19T14:29:44.771427+00:00",
-  "total_seen": 930,
+  "generated": "2026-12-19T14:37:41.312898+00:00",
+  "total_seen": 939,
   "orders": [
     {
       "name": "Anseriformes",
@@ -625,7 +625,7 @@
               "speciesCode": "indswi1"
             },
             {
-              "comName": "Edible-nest Swiftlet (White-nest)",
+              "comName": "White-nest Swiftlet (Edible-nest Swiftlet) [White-nest]",
               "sciName": "Aerodramus fuciphagus [fuciphagus Group]",
               "speciesCode": "y00731"
             },
@@ -640,7 +640,7 @@
               "speciesCode": "comswi"
             },
             {
-              "comName": "Little Swift (Indian House Swift)",
+              "comName": "Little Swift",
               "sciName": "Apus affinis",
               "speciesCode": "y00960"
             },
@@ -1181,7 +1181,7 @@
               "speciesCode": "lecter2"
             },
             {
-              "comName": "Great Crested Tern",
+              "comName": "Greater Crested Tern",
               "sciName": "Thalasseus bergii",
               "speciesCode": "grcter1"
             }
@@ -1230,7 +1230,7 @@
               "speciesCode": "grcgre1"
             },
             {
-              "comName": "Eared Grebe (Black-necked Grebe)",
+              "comName": "Black-necked Grebe (Eared Grebe)",
               "sciName": "Podiceps nigricollis",
               "speciesCode": "eargre"
             }
@@ -1478,7 +1478,7 @@
               "speciesCode": "greegr"
             },
             {
-              "comName": "Medium Egret (Intermediate Egret)",
+              "comName": "Intermediate Egret (Medium Egret)",
               "sciName": "Ardea intermedia",
               "speciesCode": "integr1"
             },
@@ -1557,7 +1557,7 @@
               "speciesCode": "rehvul1"
             },
             {
-              "comName": "Himalayan Griffon (Himalayan Vulture)",
+              "comName": "Himalayan Vulture (Himalayan Griffon)",
               "sciName": "Gyps himalayensis",
               "speciesCode": "himgri1"
             },
@@ -2109,7 +2109,7 @@
               "speciesCode": "indrol3"
             },
             {
-              "comName": "Dollarbird",
+              "comName": "Oriental Dollarbird",
               "sciName": "Eurystomus orientalis",
               "speciesCode": "dollar1"
             }
@@ -2442,7 +2442,7 @@
     },
     {
       "name": "Passeriformes",
-      "count": 530,
+      "count": 539,
       "families": [
         {
           "name": "Asian and Grauer's Broadbills",
@@ -2842,7 +2842,7 @@
               "speciesCode": "eurjay1"
             },
             {
-              "comName": "Yellow-billed Blue Magpie",
+              "comName": "Yellow-billed Blue-Magpie",
               "sciName": "Urocissa flavirostris",
               "speciesCode": "gobmag1"
             },
@@ -2887,7 +2887,7 @@
               "speciesCode": "eurmag1"
             },
             {
-              "comName": "Spotted Nutcracker (Southern Nutcracker)",
+              "comName": "Spotted Nutcracker (Eurasian Nutcracker)",
               "sciName": "Nucifraga hemispila",
               "speciesCode": "eurnut4"
             },
@@ -2927,7 +2927,7 @@
               "speciesCode": "labcro1"
             },
             {
-              "comName": "Large-billed Crow (Eastern)",
+              "comName": "Large-billed Crow (Burmese)",
               "sciName": "Corvus macrorhynchos levaillantii",
               "speciesCode": "labcro1"
             },
@@ -2943,7 +2943,7 @@
           "sciName": "Stenostiridae",
           "species": [
             {
-              "comName": "Yellow-bellied Fantail",
+              "comName": "Yellow-bellied Fantail (Yellow-bellied Fairy-Fantail)",
               "sciName": "Chelidorhynx hypoxanthus",
               "speciesCode": "yebfan1"
             },
@@ -3290,7 +3290,7 @@
               "speciesCode": "gytmar1"
             },
             {
-              "comName": "Bank Swallow (Sand Martin)",
+              "comName": "Sand Martin (Bank Swallow)",
               "sciName": "Riparia riparia",
               "speciesCode": "banswa"
             },
@@ -3467,7 +3467,7 @@
               "speciesCode": "yebwar3"
             },
             {
-              "comName": "Hume's Warbler",
+              "comName": "Hume's Leaf Warbler",
               "sciName": "Phylloscopus humei",
               "speciesCode": "humwar1"
             },
@@ -4312,6 +4312,17 @@
           ]
         },
         {
+          "name": "Wrens",
+          "sciName": "Troglodytidae",
+          "species": [
+            {
+              "comName": "Eurasian Wren (Winter Wren)",
+              "sciName": "Nannus troglodytes",
+              "speciesCode": "winwre4"
+            }
+          ]
+        },
+        {
           "name": "Spotted Elachura",
           "sciName": "Elachuridae",
           "species": [
@@ -4675,9 +4686,9 @@
               "speciesCode": "mawthr1"
             },
             {
-              "comName": "Blue Whistling-Thrush",
-              "sciName": "Myophonus caeruleus",
-              "speciesCode": "bluwht1"
+              "comName": "Blue Whistling Thrush (Yellow-billed Whistling-Thrush)",
+              "sciName": "Myophonus flavirostris",
+              "speciesCode": "bluwht2"
             },
             {
               "comName": "Little Forktail",
@@ -4685,9 +4696,9 @@
               "speciesCode": "litfor1"
             },
             {
-              "comName": "White-crowned Forktail",
-              "sciName": "Enicurus leschenaulti",
-              "speciesCode": "whcfor5"
+              "comName": "White-crowned Forktail (Northern Forktial)",
+              "sciName": "Enicurus sinensis",
+              "speciesCode": "whcfor4"
             },
             {
               "comName": "Spotted Forktail",
@@ -5391,6 +5402,21 @@
           "sciName": "Emberizidae",
           "species": [
             {
+              "comName": "Crested Bunting",
+              "sciName": "Melophus lathami",
+              "speciesCode": "crebun1"
+            },
+            {
+              "comName": "Black-headed Bunting",
+              "sciName": "Melophus melanocephalus",
+              "speciesCode": "blhbun1"
+            },
+            {
+              "comName": "Red-headed Bunting",
+              "sciName": "Melophus bruniceps",
+              "speciesCode": "rehbun1"
+            },
+            {
               "comName": "Chestnut-eared Bunting",
               "sciName": "Emberiza fucata",
               "speciesCode": "chebun2"
@@ -5409,6 +5435,31 @@
               "comName": "Grey-necked Bunting (Grey-hooded Bunting)",
               "sciName": "Emberiza buchanani",
               "speciesCode": "gyhbun1"
+            },
+            {
+              "comName": "Striolated Bunting (House Bunting)",
+              "sciName": "Fringillaria striolata",
+              "speciesCode": "houbun2"
+            },
+            {
+              "comName": "Reed Bunting",
+              "sciName": "Schoeniclus schoeniclus",
+              "speciesCode": "reebun"
+            },
+            {
+              "comName": "Yellow-breasted Bunting",
+              "sciName": "Schoeniclus aureolus",
+              "speciesCode": "yebbun"
+            },
+            {
+              "comName": "Little Bunting",
+              "sciName": "Schoeniclus pusillus",
+              "speciesCode": "litbun"
+            },
+            {
+              "comName": "Black-faced Bunting",
+              "sciName": "Schoeniclus spodocephalus",
+              "speciesCode": "bkfbun1"
             }
           ]
         }
@@ -5416,7 +5467,7 @@
     },
     {
       "name": "Unmatched",
-      "count": 72,
+      "count": 63,
       "families": [
         {
           "name": "Unmatched",
@@ -5518,7 +5569,7 @@
               "speciesCode": ""
             },
             {
-              "comName": "cormorant sp.",
+              "comName": "cormorant/shag sp.",
               "sciName": "Phalacrocoracidae sp.",
               "speciesCode": ""
             },
@@ -5549,7 +5600,7 @@
             },
             {
               "comName": "Accipitrine hawk sp. (former Accipiter sp.)",
-              "sciName": "Aerospiza/Tachyspiza/Accipiter/Astur sp.",
+              "sciName": "Lophospiza/Aerospiza/Tachyspiza/Accipiter/Astur sp.",
               "speciesCode": ""
             },
             {
@@ -5673,11 +5724,6 @@
               "speciesCode": ""
             },
             {
-              "comName": "Eurasian Wren (Winter Wren)",
-              "sciName": "Troglodytes troglodytes",
-              "speciesCode": ""
-            },
-            {
               "comName": "Turdus thrush sp.",
               "sciName": "Turdus sp.",
               "speciesCode": ""
@@ -5735,46 +5781,6 @@
             {
               "comName": "finch sp.",
               "sciName": "Fringillidae sp.",
-              "speciesCode": ""
-            },
-            {
-              "comName": "Crested Bunting",
-              "sciName": "Emberiza lathami",
-              "speciesCode": ""
-            },
-            {
-              "comName": "Black-headed Bunting",
-              "sciName": "Emberiza melanocephala",
-              "speciesCode": ""
-            },
-            {
-              "comName": "Red-headed Bunting",
-              "sciName": "Emberiza bruniceps",
-              "speciesCode": ""
-            },
-            {
-              "comName": "Striolated Bunting (House Bunting)",
-              "sciName": "Emberiza striolata",
-              "speciesCode": ""
-            },
-            {
-              "comName": "Reed Bunting",
-              "sciName": "Emberiza schoeniclus",
-              "speciesCode": ""
-            },
-            {
-              "comName": "Yellow-breasted Bunting",
-              "sciName": "Emberiza aureola",
-              "speciesCode": ""
-            },
-            {
-              "comName": "Little Bunting",
-              "sciName": "Emberiza pusilla",
-              "speciesCode": ""
-            },
-            {
-              "comName": "Black-faced Bunting",
-              "sciName": "Emberiza spodocephala",
               "speciesCode": ""
             },
             {
