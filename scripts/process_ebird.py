@@ -1,12 +1,23 @@
 #!/usr/bin/env python3
 """
 process_ebird.py
-Reads MyEBirdData.csv (eBird personal data export), filters to India,
-fetches fresh eBird taxonomy, and writes birds.json for the website grid.
+Reads MyEBirdData.csv (eBird personal data export), rolls every observation
+up to species level using the eBird/Clements taxonomy, and writes birds.json
+for the website grid. Covers every country in the export (world life list);
+pass --country to limit it to one country (e.g. --country IN).
+
+How taxa are counted (same rules as eBird's own life lists):
+  species                                  → counted
+  subspecies / group (issf), form,
+  intergrade                               → counted as their parent species
+  Feral Pigeon                             → counted as Rock Pigeon (eBird rule)
+  other domestic types, spuhs ("duck sp."),
+  slashes ("Common/Rain Quail"), hybrids   → not counted
 
 Usage:
     python process_ebird.py --api-key YOUR_EBIRD_API_KEY
-    python process_ebird.py --api-key YOUR_EBIRD_API_KEY --csv path/to/MyEBirdData.csv
+    python process_ebird.py --api-key KEY --csv path/to/MyEBirdData.csv --out birds.json
+    python process_ebird.py --api-key KEY --country IN --out birds-india.json
 """
 
 import argparse
@@ -14,159 +25,180 @@ import csv
 import json
 import os
 import sys
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
 
-EBIRD_TAXONOMY_URL = "https://api.ebird.org/v2/ref/taxonomy/ebird"
-EBIRD_SPECIES_URL  = "https://ebird.org/species/{code}"
+EBIRD_TAXONOMY_URL  = "https://api.ebird.org/v2/ref/taxonomy/ebird"
+EBIRD_COUNTRIES_URL = "https://api.ebird.org/v2/ref/region/list/country/world"
 
-# eBird State/Province codes that belong to India (all start with "IN-")
-INDIA_PREFIX = "IN-"
+# Categories that roll up to a countable species via the taxonomy's "reportAs" field
+ROLL_UP_CATEGORIES = {"issf", "form", "intergrade"}
+# Categories that never count towards a life list
+NOT_COUNTED        = {"domestic", "spuh", "slash", "hybrid"}
+# Domestic taxa that eBird nonetheless counts (Feral Pigeon → Rock Pigeon)
+COUNTABLE_DOMESTIC = {"rocpig1"}
+ALL_CATEGORIES     = ["species", *sorted(ROLL_UP_CATEGORIES), *sorted(NOT_COUNTED)]
 
 
-def fetch_taxonomy(api_key: str) -> dict:
+def _headers(api_key: str | None) -> dict:
+    return {"X-eBirdApiToken": api_key} if api_key else {}
+
+
+def fetch_taxonomy(api_key: str | None, locale: str) -> tuple[dict, dict]:
     """
-    Fetch the full eBird/Clements taxonomy (species only) from the API.
-    Returns a dict keyed by sciName → {speciesCode, comName, taxonOrder, order, familyComName, familySciName}
+    Fetch the full eBird taxonomy (all categories, not just species).
+    Returns (by_sci, by_code): sciName → taxon and speciesCode → taxon.
     """
-    print("Fetching eBird taxonomy…", flush=True)
+    print(f"Fetching eBird taxonomy (locale={locale})…", flush=True)
     resp = requests.get(
         EBIRD_TAXONOMY_URL,
-        params={"cat": "species", "locale": "en", "fmt": "json"},
-        headers={"X-eBirdApiToken": api_key},
-        timeout=60,
+        params={"cat": ",".join(ALL_CATEGORIES), "locale": locale, "fmt": "json"},
+        headers=_headers(api_key),
+        timeout=90,
     )
     resp.raise_for_status()
     taxa = resp.json()
-    print(f"  → {len(taxa)} species in taxonomy", flush=True)
-
-    by_sci = {}
-    for t in taxa:
-        by_sci[t["sciName"]] = {
-            "speciesCode":  t["speciesCode"],
-            "comName":      t["comName"],
-            "taxonOrder":   float(t.get("taxonOrder", 0)),
-            "order":        t.get("order", "Unknown Order"),
-            "familyComName":t.get("familyComName", "Unknown Family"),
-            "familySciName":t.get("familySciName", ""),
-        }
-    return by_sci
+    by_sci  = {t["sciName"]: t for t in taxa}
+    by_code = {t["speciesCode"]: t for t in taxa}
+    n_species = sum(1 for t in taxa if t.get("category") == "species")
+    print(f"  → {len(taxa)} taxa ({n_species} species)", flush=True)
+    return by_sci, by_code
 
 
-def load_india_species(csv_path: Path) -> list[dict]:
+def fetch_country_names(api_key: str | None) -> dict:
+    """Country code → name from eBird. Falls back to codes if the call fails."""
+    try:
+        resp = requests.get(EBIRD_COUNTRIES_URL, headers=_headers(api_key), timeout=30)
+        resp.raise_for_status()
+        return {c["code"]: c["name"] for c in resp.json()}
+    except Exception as e:  # names are cosmetic; never fail the build over them
+        print(f"  ⚠ Could not fetch country names ({e}); using codes", flush=True)
+        return {}
+
+
+def resolve_species(sci: str, by_sci: dict, by_code: dict) -> tuple[dict | None, str]:
     """
-    Read eBird personal data CSV, filter to India observations,
-    and return a deduplicated list of {comName, sciName}.
+    Map a CSV scientific name to its countable species taxon.
+    Returns (species_taxon, category) — species_taxon is None if not countable.
+    """
+    tx = by_sci.get(sci)
+    if tx is None:
+        # Older exports / taxonomy drift: fall back to the binomial
+        tx = by_sci.get(" ".join(sci.split()[:2]))
+        if tx is None or tx.get("category") != "species":
+            return None, "unmatched"
 
-    eBird CSV columns include:
-      'Scientific Name', 'Common Name', 'State/Province', 'Taxonomic Order'
-    State/Province codes for India look like: IN-KA, IN-MH, IN-DL …
+    cat = tx.get("category", "species")
+    if cat == "species":
+        return tx, cat
+    if cat in ROLL_UP_CATEGORIES or tx["speciesCode"] in COUNTABLE_DOMESTIC:
+        parent = by_code.get(tx.get("reportAs", ""))
+        if parent and parent.get("category") == "species":
+            return parent, cat
+        return None, "unmatched"
+    return None, cat  # domestic / spuh / slash / hybrid
+
+
+def load_species(csv_path: Path, by_sci: dict, by_code: dict,
+                 country: str | None) -> tuple[dict, Counter, set]:
+    """
+    Read the eBird CSV and aggregate observations per species.
+    Returns (species_by_code, skipped_by_category, unmatched_sci_names).
     """
     print(f"Reading {csv_path}…", flush=True)
-    seen_sci: set[str] = set()
-    species: list[dict] = []
+    seen: dict[str, dict] = {}
+    skipped: Counter = Counter()
+    unmatched: set[str] = set()
+    rows = 0
 
     with open(csv_path, newline="", encoding="utf-8-sig") as fh:
-        reader = csv.DictReader(fh)
-        for row in reader:
-            state = row.get("State/Province", "")
-            if not state.startswith(INDIA_PREFIX):
+        for row in csv.DictReader(fh):
+            cc = row.get("State/Province", "").split("-")[0].strip()
+            if country and cc != country:
                 continue
             sci = row.get("Scientific Name", "").strip()
-            com = row.get("Common Name", "").strip()
-            if sci and sci not in seen_sci:
-                seen_sci.add(sci)
-                species.append({"comName": com, "sciName": sci})
+            if not sci:
+                continue
+            rows += 1
 
-    print(f"  → {len(species)} unique species from India", flush=True)
-    return species
+            sp, cat = resolve_species(sci, by_sci, by_code)
+            if sp is None:
+                skipped[cat] += 1
+                if cat == "unmatched":
+                    unmatched.add(sci)
+                continue
 
+            code = sp["speciesCode"]
+            date = row.get("Date", "").strip()
+            entry = seen.get(code)
+            if entry is None:
+                entry = seen[code] = {"taxon": sp, "countries": set(), "firstSeen": date}
+            if cc:
+                entry["countries"].add(cc)
+            if date and (not entry["firstSeen"] or date < entry["firstSeen"]):
+                entry["firstSeen"] = date
 
-def build_json(india_species: list[dict], taxonomy: dict) -> dict:
-    """
-    Merge personal India list with taxonomy data.
-    Returns the final dict ready for JSON serialisation.
-    """
-    enriched = []
-    unmatched = []
-
-    for sp in india_species:
-        sci = sp["sciName"]
-        tx  = taxonomy.get(sci)
-        if tx is None:
-            # Try a loose match on the first two words (handles ssp. in CSV)
-            base = " ".join(sci.split()[:2])
-            tx = taxonomy.get(base)
-        if tx is None:
-            unmatched.append(sci)
-            # Still include it with minimal data so nothing is silently dropped
-            enriched.append({
-                "comName":      sp["comName"],
-                "sciName":      sci,
-                "speciesCode":  "",
-                "taxonOrder":   99999,
-                "order":        "Unmatched",
-                "familyComName":"Unmatched",
-                "familySciName":"",
-            })
-        else:
-            enriched.append({
-                "comName":      sp["comName"],
-                "sciName":      sci,
-                "speciesCode":  tx["speciesCode"],
-                "taxonOrder":   tx["taxonOrder"],
-                "order":        tx["order"],
-                "familyComName":tx["familyComName"],
-                "familySciName":tx["familySciName"],
-            })
-
+    scope = f"in {country}" if country else "worldwide"
+    print(f"  → {rows} observation rows, {len(seen)} species {scope}", flush=True)
+    if skipped:
+        print("  · not counted: " + ", ".join(f"{k} {v}" for k, v in sorted(skipped.items())), flush=True)
     if unmatched:
-        print(f"  ⚠ {len(unmatched)} species not matched in taxonomy:", flush=True)
-        for s in unmatched[:10]:
+        print(f"  ⚠ {len(unmatched)} names not found in taxonomy:", flush=True)
+        for s in sorted(unmatched)[:10]:
             print(f"      {s}", flush=True)
         if len(unmatched) > 10:
-            print(f"      … and {len(unmatched)-10} more", flush=True)
+            print(f"      … and {len(unmatched) - 10} more", flush=True)
+    return seen, skipped, unmatched
 
-    # Sort by taxonomic order
-    enriched.sort(key=lambda x: x["taxonOrder"])
 
-    # Group by Order → Family
+def build_json(seen: dict, country_names: dict, unmatched: set, country: str | None) -> dict:
+    """Group species by Order → Family in taxonomic order, plus per-country totals."""
+    ordered = sorted(seen.values(), key=lambda e: float(e["taxon"].get("taxonOrder", 0)))
+
     orders_map: dict[str, dict] = {}
-    for sp in enriched:
-        ord_name = sp["order"]
-        fam_name = sp["familyComName"]
-
-        if ord_name not in orders_map:
-            orders_map[ord_name] = {"name": ord_name, "families": {}}
-        fam_map = orders_map[ord_name]["families"]
-        if fam_name not in fam_map:
-            fam_map[fam_name] = {
-                "name":       fam_name,
-                "sciName":    sp["familySciName"],
-                "species":    [],
-            }
-        fam_map[fam_name]["species"].append({
-            "comName":     sp["comName"],
-            "sciName":     sp["sciName"],
-            "speciesCode": sp["speciesCode"],
+    for e in ordered:
+        tx = e["taxon"]
+        ord_name = tx.get("order", "Unknown Order")
+        fam_name = tx.get("familyComName", "Unknown Family")
+        fams = orders_map.setdefault(ord_name, {})
+        fam = fams.setdefault(fam_name, {
+            "name":    fam_name,
+            "sciName": tx.get("familySciName", ""),
+            "species": [],
+        })
+        fam["species"].append({
+            "comName":     tx["comName"],
+            "sciName":     tx["sciName"],
+            "speciesCode": tx["speciesCode"],
+            "countries":   sorted(e["countries"]),
+            "firstSeen":   e["firstSeen"],
         })
 
-    # Flatten to lists (order is preserved because enriched is already sorted)
-    orders_list = []
-    for ord_name, ord_data in orders_map.items():
-        families_list = [fam for fam in ord_data["families"].values()]
-        orders_list.append({
+    orders_list = [
+        {
             "name":     ord_name,
-            "count":    sum(len(f["species"]) for f in families_list),
-            "families": families_list,
-        })
+            "count":    sum(len(f["species"]) for f in fams.values()),
+            "families": list(fams.values()),
+        }
+        for ord_name, fams in orders_map.items()
+    ]
+
+    per_country = Counter(c for e in seen.values() for c in e["countries"])
+    countries = [
+        {"code": c, "name": country_names.get(c, c), "count": n}
+        for c, n in sorted(per_country.items(), key=lambda kv: (-kv[1], kv[0]))
+    ]
 
     return {
-        "generated":   datetime.now(timezone.utc).isoformat(),
-        "total_seen":  len([s for s in enriched if s["speciesCode"]]),
-        "orders":      orders_list,
+        "generated":  datetime.now(timezone.utc).isoformat(),
+        "scope":      country or "world",
+        "total_seen": len(seen),
+        "countries":  countries,
+        "orders":     orders_list,
+        "unmatched":  sorted(unmatched),
     }
 
 
@@ -175,6 +207,10 @@ def main():
     parser.add_argument("--api-key", default=os.environ.get("EBIRD_API_KEY"), help="eBird API key")
     parser.add_argument("--csv",     default="MyEBirdData.csv", help="Path to eBird CSV export")
     parser.add_argument("--out",     default="birds.json",      help="Output JSON path")
+    parser.add_argument("--country", default=None,
+                        help="Limit to one country code, e.g. IN (default: all countries)")
+    parser.add_argument("--locale",  default="en_IN",
+                        help="eBird locale for common names (default en_IN, matches Indian eBird names)")
     args = parser.parse_args()
 
     if not args.api_key:
@@ -184,13 +220,17 @@ def main():
     if not csv_path.exists():
         sys.exit(f"Error: CSV not found at {csv_path}")
 
-    taxonomy       = fetch_taxonomy(args.api_key)
-    india_species  = load_india_species(csv_path)
-    result         = build_json(india_species, taxonomy)
+    country = args.country.upper() if args.country else None
+    by_sci, by_code = fetch_taxonomy(args.api_key, args.locale)
+    country_names   = fetch_country_names(args.api_key)
+    seen, _, unmatched = load_species(csv_path, by_sci, by_code, country)
+    result = build_json(seen, country_names, unmatched, country)
 
     out_path = Path(args.out)
     out_path.write_text(json.dumps(result, ensure_ascii=False, indent=2))
+    top = ", ".join(f"{c['name']} {c['count']}" for c in result["countries"][:5])
     print(f"\n✓ Written {result['total_seen']} species across {len(result['orders'])} orders → {out_path}")
+    print(f"  by country: {top}")
 
 
 if __name__ == "__main__":
