@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>My India Bird List – avianclicks.in</title>
+<title>My World Bird List – avianclicks.in</title>
 <style>
   /* ── Base ── */
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -61,6 +61,16 @@
     outline: none;
     transition: border-color 0.2s;
   }
+  .controls select {
+    padding: 0.5rem 0.7rem;
+    border: 1px solid #c8c0b0;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    background: #fafaf7;
+    color: #2c2c2c;
+    cursor: pointer;
+  }
+  .controls select:focus { outline: none; border-color: #2d6a2d; box-shadow: 0 0 0 3px rgba(45,106,45,0.12); }
   .controls input:focus { border-color: #2d6a2d; box-shadow: 0 0 0 3px rgba(45,106,45,0.12); }
 
   .btn {
@@ -152,6 +162,15 @@
 
   .sp-com  { font-size: 0.88rem; color: #222; flex: 1; min-width: 0; }
   .sp-sci  { font-size: 0.78rem; color: #888; font-style: italic; flex: 1; min-width: 0; }
+  .sp-cc   { display: flex; gap: 0.25rem; flex-wrap: wrap; justify-content: flex-end; flex: 0 0 7.5rem; }
+  .sp-cc span {
+    font-size: 0.68rem;
+    color: #6b6250;
+    background: #f0ede5;
+    border-radius: 3px;
+    padding: 0.05rem 0.3rem;
+    letter-spacing: 0.03em;
+  }
   .sp-link {
     font-size: 0.75rem;
     color: #2d6a2d;
@@ -189,12 +208,16 @@
 <body>
 
 <header class="page-header">
-  <h1>🦅 My India Bird List</h1>
-  <p>Birds I've seen in India, arranged by taxonomy (Clements / eBird order)</p>
+  <h1>🦅 My World Bird List</h1>
+  <p id="subtitle">Birds I've seen around the world, arranged by taxonomy (Clements / eBird order)</p>
   <div class="stats-bar">
     <div class="stat">
       <div class="stat-num" id="statSeen">—</div>
       <div class="stat-label">Species Seen</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" id="statCountries">—</div>
+      <div class="stat-label">Countries</div>
     </div>
     <div class="stat">
       <div class="stat-num" id="statOrders">—</div>
@@ -209,6 +232,9 @@
 
 <div class="controls">
   <input type="search" id="searchBox" placeholder="Search species or family…" autocomplete="off">
+  <select id="countrySelect" aria-label="Filter by country">
+    <option value="">All countries</option>
+  </select>
   <button class="btn" id="btnExpandAll">Expand All</button>
   <button class="btn" id="btnCollapseAll">Collapse All</button>
   <span class="match-count" id="matchCount"></span>
@@ -235,10 +261,13 @@ const mainEl      = document.getElementById("main");
 const statusEl    = document.getElementById("status");
 const searchBox   = document.getElementById("searchBox");
 const matchCount  = document.getElementById("matchCount");
+const countrySel  = document.getElementById("countrySelect");
+const subtitleEl  = document.getElementById("subtitle");
 const btnExpand   = document.getElementById("btnExpandAll");
 const btnCollapse = document.getElementById("btnCollapseAll");
 
 let allData = null;
+let countryNames = {};   // code → name, from birds.json
 
 // ── Fetch & render ────────────────────────────────────────────────────────────
 async function init() {
@@ -254,9 +283,21 @@ async function init() {
 }
 
 function render(data) {
+  // Countries (older birds.json files have none; the dropdown then stays hidden)
+  const countries = data.countries || [];
+  countries.forEach(c => {
+    countryNames[c.code] = c.name;
+    const opt = document.createElement("option");
+    opt.value = c.code;
+    opt.textContent = `${c.name} (${c.count})`;
+    countrySel.appendChild(opt);
+  });
+  if (!countries.length) countrySel.style.display = "none";
+
   // Stats
-  document.getElementById("statSeen").textContent    = data.total_seen.toLocaleString();
-  document.getElementById("statOrders").textContent  = data.orders.length;
+  document.getElementById("statSeen").textContent      = data.total_seen.toLocaleString();
+  document.getElementById("statCountries").textContent = countries.length || "—";
+  document.getElementById("statOrders").textContent    = data.orders.length;
   const d = new Date(data.generated);
   document.getElementById("statUpdated").textContent =
     d.toLocaleDateString("en-IN", { day:"numeric", month:"short", year:"numeric" });
@@ -276,7 +317,7 @@ function render(data) {
     oh.innerHTML = `
       <span>
         <span class="order-name">${order.name}</span>
-        <span class="order-count">${order.count} sp.</span>
+        <span class="order-count" data-total="${order.count}">${order.count} sp.</span>
       </span>
       <span class="order-chevron">▶</span>`;
     oh.addEventListener("click", () => orderBlock.classList.toggle("open"));
@@ -296,7 +337,7 @@ function render(data) {
       fh.innerHTML = `
         <span class="family-name">${family.name}</span>
         <span class="family-sci">${family.sciName}</span>
-        <span class="family-count">${family.species.length} sp.</span>
+        <span class="family-count" data-total="${family.species.length}">${family.species.length} sp.</span>
         <span class="family-chevron">▶</span>`;
       fh.addEventListener("click", () => famBlock.classList.toggle("open"));
       famBlock.appendChild(fh);
@@ -309,6 +350,8 @@ function render(data) {
         row.className = "species-row";
         row.dataset.com = sp.comName.toLowerCase();
         row.dataset.sci = sp.sciName.toLowerCase();
+        const cc = sp.countries || [];
+        row.dataset.cc  = cc.join(" ");
 
         const ebirdHref = sp.speciesCode
           ? `https://ebird.org/species/${sp.speciesCode}`
@@ -317,6 +360,7 @@ function render(data) {
         row.innerHTML = `
           <span class="sp-com">${sp.comName}</span>
           <span class="sp-sci">${sp.sciName}</span>
+          <span class="sp-cc">${cc.map(c => `<span title="${countryNames[c] || c}">${c}</span>`).join("")}</span>
           <a class="sp-link" href="${ebirdHref}" target="_blank" rel="noopener">eBird ↗</a>`;
         fb.appendChild(row);
       });
@@ -334,32 +378,36 @@ function render(data) {
 }
 
 // ── Search / filter ───────────────────────────────────────────────────────────
-function filterList(query) {
+function inCountry(row, cc) {
+  return !cc || (" " + row.dataset.cc + " ").includes(" " + cc + " ");
+}
+
+// Returns { matches, inCountry }: rows matching search + country, and rows in the country.
+function filterList(query, cc) {
   const q = query.trim().toLowerCase();
-  let visibleSp = 0;
+  let visibleSp = 0, countrySp = 0, visibleOrders = 0;
 
   document.querySelectorAll(".order-block").forEach(orderBlock => {
-    let orderHasMatch = false;
+    let orderHasMatch = false, orderCountry = 0;
 
     orderBlock.querySelectorAll(".family-block").forEach(famBlock => {
-      let famHasMatch = false;
+      let famHasMatch = false, famCountry = 0;
+      const famNameHit = q && famBlock.dataset.family.includes(q);
 
       famBlock.querySelectorAll(".species-row").forEach(row => {
-        const match = !q
+        const here  = inCountry(row, cc);
+        const match = here && (!q || famNameHit
           || row.dataset.com.includes(q)
-          || row.dataset.sci.includes(q);
+          || row.dataset.sci.includes(q));
         row.classList.toggle("hidden", !match);
+        if (here)  famCountry++;
         if (match) { famHasMatch = true; visibleSp++; }
       });
 
-      // Also match on family name itself
-      if (q && famBlock.dataset.family.includes(q)) {
-        famBlock.querySelectorAll(".species-row.hidden").forEach(r => {
-          r.classList.remove("hidden");
-          visibleSp++;
-          famHasMatch = true;
-        });
-      }
+      // Counts reflect the selected country
+      const fc = famBlock.querySelector(".family-count");
+      fc.textContent = cc ? `${famCountry} sp.` : `${fc.dataset.total} sp.`;
+      orderCountry += famCountry;
 
       famBlock.classList.toggle("hidden", !famHasMatch);
       if (famHasMatch) {
@@ -368,21 +416,39 @@ function filterList(query) {
       }
     });
 
+    const oc = orderBlock.querySelector(".order-count");
+    oc.textContent = cc ? `${orderCountry} sp.` : `${oc.dataset.total} sp.`;
+    countrySp += orderCountry;
+    if (orderCountry) visibleOrders++;
+
     orderBlock.classList.toggle("hidden", !orderHasMatch);
     if (orderHasMatch && q) orderBlock.classList.add("open");
   });
 
-  return visibleSp;
+  return { matches: visibleSp, inCountry: countrySp, orders: visibleOrders };
 }
 
 function updateMatchCount() {
-  const q = searchBox.value;
   if (!allData) return;
-  const n = filterList(q);
-  matchCount.textContent = q ? `${n} match${n !== 1 ? "es" : ""}` : "";
+  const q  = searchBox.value;
+  const cc = countrySel.value;
+  const r  = filterList(q, cc);
+  matchCount.textContent = q ? `${r.matches} match${r.matches !== 1 ? "es" : ""}` : "";
+
+  // Header reflects the selected country
+  document.getElementById("statSeen").textContent =
+    (cc ? r.inCountry : allData.total_seen).toLocaleString();
+  document.getElementById("statOrders").textContent = cc ? r.orders : allData.orders.length;
+  subtitleEl.textContent = cc
+    ? `Birds I've seen in ${countryNames[cc] || cc}, arranged by taxonomy (Clements / eBird order)`
+    : "Birds I've seen around the world, arranged by taxonomy (Clements / eBird order)";
 }
 
 searchBox.addEventListener("input", updateMatchCount);
+countrySel.addEventListener("change", updateMatchCount);
+
+// Optional deep link: ?country=IN preselects a country
+const urlCC = new URLSearchParams(location.search).get("country");
 
 // ── Expand / collapse all ─────────────────────────────────────────────────────
 btnExpand.addEventListener("click", () => {
@@ -392,7 +458,12 @@ btnCollapse.addEventListener("click", () => {
   document.querySelectorAll(".order-block, .family-block").forEach(el => el.classList.remove("open"));
 });
 
-init();
+init().then(() => {
+  if (urlCC && countryNames[urlCC.toUpperCase()]) {
+    countrySel.value = urlCC.toUpperCase();
+    updateMatchCount();
+  }
+});
 </script>
 </body>
 </html>
