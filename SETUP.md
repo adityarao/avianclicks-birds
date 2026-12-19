@@ -34,13 +34,16 @@ avianclicks-birds/
 
 ---
 
-## 3. Export your eBird India data
+## 3. Export your eBird data
 
 1. Log into ebird.org → **My eBird** → **Download My Data**
 2. You'll get a file called `MyEBirdData.csv`
    - This contains ALL your observations worldwide
-   - The script automatically filters to India (State/Province codes starting with `IN-`)
-   - Alternatively, filter to India on eBird before downloading
+   - The script builds a **world** list from every country in the file; each species carries
+     the countries you saw it in, and the page has a country dropdown (`?country=IN` deep-links to India)
+   - Subspecies roll up to their species; "sp.", slashes, hybrids and domestic types are not counted
+     (Feral Pigeon counts as Rock Pigeon), matching eBird's own life-list totals
+   - Need an India-only file? `python scripts/process_ebird.py --country IN --out birds-india.json`
 3. Commit this file to the **root** of your GitHub repo as `MyEBirdData.csv`
 
 > **When you tick new birds**: re-download from eBird, replace `MyEBirdData.csv` in the repo, and either wait for the nightly run or trigger the action manually.
@@ -100,7 +103,7 @@ const BIRDS_JSON_URL =
 
 ## Schedule
 
-The action runs at **00:30 UTC (06:00 IST) every night**. Since your India list only changes when you go birding and submit checklists, nightly is more than frequent enough. You can also trigger it manually anytime from the Actions tab.
+The action runs at **00:30 UTC (06:00 IST) every night**. Since your list only changes when you go birding and submit checklists, nightly is more than frequent enough. You can also trigger it manually anytime from the Actions tab.
 
 ---
 
@@ -111,5 +114,5 @@ The action runs at **00:30 UTC (06:00 IST) every night**. Since your India list 
 | Action fails: `CSV not found` | Make sure `MyEBirdData.csv` is in the repo root (not in a subfolder) |
 | Action fails: `Error: eBird API key required` | Check the secret name is exactly `EBIRD_API_KEY` |
 | Page shows "Could not load bird list" | Check the `BIRDS_JSON_URL` in the HTML matches your repo exactly |
-| Species missing from list | They may have a subspecies scientific name in your CSV that doesn't match taxonomy — check the action log for "unmatched" warnings |
+| Species missing from list | Check the action log (and the `unmatched` array in birds.json) for names not found in the taxonomy; "sp." and slash entries are skipped on purpose |
 | GoDaddy page looks blank | The custom code block may need a fixed height — try setting it to `1800px` or more |
